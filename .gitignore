@@ -1,0 +1,61 @@
+# Build artifacts (regenerable from markdown)
+wiki.db
+wiki.db-journal
+wiki.db-wal
+wiki.db-shm
+wiki.db.backup
+backups/
+
+# MCP runtime artifacts (M4 / F1 — idempotency store, ephemeral per-vault state)
+.mcp/
+
+# Service logs
+logs/
+
+# Debug / scratch (developer-thrown files, regen from code)
+tmp/
+dashboard.tmp/
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+scripts/.venv/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets
+.env
+.env.release
+*.key
+*.pem
+
+# Node (M3 dashboard)
+node_modules/
+dist/
+dashboard/public/api/
+desktop/src-tauri/gen/
+desktop/src-tauri/target/
+desktop/src-tauri/resources/
+.cache/
+
+# Deployment scripts (Personal/Private)
+scripts/deploy-qc.sh
+
+# Isolated task worktrees (superpowers:using-git-worktrees)
+.worktrees/
+
+# fastlane 생성 산출물 — 커밋 대상 아님
+mobile/fastlane/report.xml

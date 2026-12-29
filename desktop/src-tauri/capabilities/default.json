@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Raven desktop default capability — allow the webview to query the managed Python Core / MCP endpoints.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-core-endpoint",
+    "allow-core-session-token",
+    "allow-mcp-endpoint",
+    "allow-core-status",
+    "allow-restart-core",
+    "allow-lan-access-status",
+    "allow-set-lan-access",
+    "allow-save-download-file",
+    "allow-save-download-file-as",
+    "allow-reveal-saved-export",
+    "allow-reveal-core-log",
+    "allow-app-version",
+    "updater:default",
+    "process:allow-restart",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
+}

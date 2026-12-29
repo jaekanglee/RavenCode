@@ -1,0 +1,42 @@
+# PyPI 배포용. 배포물은 `scripts/build-package.sh`로만 만든다 — 대시보드와 보조
+# 스크립트는 레포 밖 임시 폴더에서 `raven/_bundled/`로 담긴다.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ravenwiki"
+description = "Local-first markdown PKM vault with CLI, API, dashboard and MCP server."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+# 버전은 raven/__init__.py, 의존성은 requirements.txt가 단일 원천이다.
+dynamic = ["version", "dependencies"]
+classifiers = [
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Repository = "https://github.com/jaekanglee/RavenCode"
+
+[project.scripts]
+raven = "raven.cli.__main__:main"
+raven-api = "raven.api.main:main"
+raven-mcp = "raven.mcp.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "raven.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["raven*"]
+
+[tool.setuptools.package-data]
+raven = ["core/templates/**/*.md", "mcp/README.md", "_bundled/**/*"]
+
+[tool.uv]
+# 소스 체크아웃의 `uv run python`(raven.sh)이 .venv·uv.lock을 만들지 않게 한다.
+managed = false
