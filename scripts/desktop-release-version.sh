@@ -9,6 +9,9 @@
 #   - Enter만 누르면 패치 버전 +1 (0.3.0 → 0.3.1)
 #   - 현재 버전을 그대로 입력하면 범프 없이 같은 버전을 다시 올린다 (업로드 실패 재시도용)
 #   - VERSION=x.y.z 를 주면 묻지 않는다 (make desktop-release VERSION=0.4.0)
+#   - 현재 버전 태그가 로컬에만 있으면 기본값을 현재 버전으로 두고 push를 재개한다.
+# push 권한은 버전 파일을 바꾸기 전에 확인한다. push 실패 후 범프 커밋이 남아
+# 다음 실행에서 버전만 다시 올라가는 일을 막는다.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,6 +20,22 @@ SRC_TAURI="desktop/src-tauri"
 CURRENT="$(python3 -c "import json;print(json.load(open('$REPO_ROOT/$SRC_TAURI/tauri.conf.json'))['version'])")"
 IFS=. read -r MAJOR MINOR PATCH <<< "$CURRENT"
 NEXT="$MAJOR.$MINOR.$((PATCH + 1))"
+
+cd "$REPO_ROOT"
+if ! git push --dry-run --quiet origin HEAD >/dev/null 2>&1; then
+  echo "❌ origin 에 push 할 수 없어 아무것도 바꾸지 않고 멈춥니다."
+  echo "   원격 저장소의 쓰기 권한과 gh 인증 계정을 확인하세요."
+  exit 1
+fi
+
+UNPUSHED=""
+if git rev-parse -q --verify "refs/tags/v$CURRENT" >/dev/null \
+  && [ -z "$(git ls-remote --tags origin "refs/tags/v$CURRENT")" ]; then
+  UNPUSHED=1
+  echo "⚠️  태그 v$CURRENT 가 로컬에만 있습니다 — 지난 실행이 push 단계에서 멈춘 것 같습니다."
+  echo "   현재 버전을 고르면(Enter) 범프 없이 push부터 이어갑니다."
+  NEXT="$CURRENT"
+fi
 
 VERSION="${VERSION:-}"
 if [ -z "$VERSION" ]; then
@@ -31,14 +50,21 @@ fi
 VERSION="${VERSION#v}"
 
 if [ "$VERSION" = "$CURRENT" ]; then
-  echo "↻ 범프 없이 $CURRENT 를 다시 릴리스합니다."
+  if [ -n "$UNPUSHED" ]; then
+    git push origin HEAD "refs/tags/v$CURRENT"
+    echo "✅ v$CURRENT 푸시 완료 — 범프 없이 빌드를 이어갑니다."
+  else
+    echo "↻ 범프 없이 $CURRENT 를 다시 릴리스합니다."
+  fi
   exit 0
+fi
+if [ -n "$UNPUSHED" ]; then
+  echo "⚠️  로컬 태그 v$CURRENT 는 유지하고 선택한 버전으로 진행합니다."
 fi
 
 # 형식·다운그레이드·태그 중복 검사는 범프 스크립트가 한다.
 RAVEN_RELEASE_FLOW=1 bash "$REPO_ROOT/scripts/bump-desktop-version.sh" "$VERSION"
 
-cd "$REPO_ROOT"
 # 버전 파일만 커밋한다 — 다른 작업 중인 변경이 릴리스 커밋에 섞이지 않게.
 git commit -m "chore(desktop): v$VERSION" -- \
   "$SRC_TAURI/tauri.conf.json" "$SRC_TAURI/Cargo.toml" "$SRC_TAURI/Cargo.lock"
