@@ -85,6 +85,33 @@ PY
 echo "  Installed packages:"
 "${BUNDLED_PIP[@]}" list --format=columns | wc -l | xargs echo "   "
 
+# 3b. 빌드 머신 경로 제거 — 배포 앱에 $HOME 경로가 남지 않아야 한다 (scripts/make-dmg.sh 검사).
+#   - pip가 만든 .pyc는 소스의 절대 경로를 담는다 → -s로 번들 루트를 벗겨 상대 경로로 다시 컴파일.
+#   - console script shebang도 절대 경로다 → 번들 안의 상대 python3를 찾도록 바꾼다.
+echo "[3b] Stripping build paths from bundled Python..."
+"$RESOURCES/python/bin/python3" -I -m compileall -q -f -s "$RESOURCES/python" "$RESOURCES/python/lib/python3.13"
+"$RESOURCES/python/bin/python3" -I - "$RESOURCES/python/bin" <<'PY'
+import pathlib
+import sys
+
+POLYGLOT = (
+    b"#!/bin/sh\n"
+    b"'''exec' \"$(dirname -- \"$0\")/python3\" \"$0\" \"$@\"\n"
+    b"' '''\n"
+)
+
+for path in sorted(pathlib.Path(sys.argv[1]).iterdir()):
+    if not path.is_file() or path.is_symlink():
+        continue
+    data = path.read_bytes()
+    if not data.startswith(b"#!"):
+        continue
+    first, sep, body = data.partition(b"\n")
+    if not sep or b"/python3" not in first:
+        continue
+    path.write_bytes(POLYGLOT + body)
+PY
+
 # 4. Copy Raven source
 echo "[4/4] Copying Raven source..."
 mkdir -p "$RESOURCES/raven"

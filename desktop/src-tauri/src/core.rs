@@ -103,8 +103,10 @@ pub(crate) fn runtime_launch_spec(
 ) -> RuntimeLaunchSpec {
     let mut args = Vec::new();
     // Keep the bundled PYTHONPATH, but block CWD and user site-packages.
-    // -I would also ignore PYTHONPATH, so bundled mode uses -P -s instead.
+    // -B prevents runtime .pyc writes into the signed app bundle; -I would also
+    // ignore PYTHONPATH, so bundled mode uses -P -s instead.
     if python_path.is_some() {
+        args.push("-B".into());
         args.push("-P".into());
         args.push("-s".into());
     }
@@ -824,13 +826,18 @@ fn resolve_python(resource_dir: Option<&Path>) -> (PathBuf, Option<PathBuf>) {
     (dev_workspace_root().join("scripts/.venv/bin/python"), None)
 }
 
-/// Dev-mode workspace root (compile-time path — only valid on the build machine).
+/// Dev-mode workspace root, derived from the running binary's location so release
+/// binaries never embed the build machine's path.
 fn dev_workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("desktop/src-tauri must be nested under the Raven workspace")
-        .to_path_buf()
+    if let Ok(exe) = std::env::current_exe() {
+        // <repo>/desktop/src-tauri/target/release/raven-desktop
+        if let Some(root) = exe.ancestors().nth(5) {
+            if root.join("scripts").is_dir() {
+                return root.to_path_buf();
+            }
+        }
+    }
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
 /// Safe working directory for the Python child process.

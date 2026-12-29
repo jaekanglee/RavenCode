@@ -69,6 +69,21 @@ fi
 
 echo "  App size: $(du -sh "$APP_DIR" | cut -f1)"
 
+# 빌드 머신 경로가 번들에 남으면 실패한다. 검사 경로는 $HOME과 레포 위치에서 구한다.
+# (Rust는 Makefile desktop-build의 --remap-path-prefix, .pyc/shebang은 prepare-bundle.sh가 상대 경로로 만든다.)
+CHECK_PREFIXES=("$HOME/")
+case "$REPO_ROOT/" in
+  "$HOME/"*) ;;
+  *) CHECK_PREFIXES+=("$REPO_ROOT/") ;;
+esac
+for prefix in "${CHECK_PREFIXES[@]}"; do
+  if LC_ALL=C grep -r -a -q -F "$prefix" "$APP_DIR"; then
+    echo "❌ Raven.app 안에 빌드 경로가 남아 있습니다: $prefix" >&2
+    LC_ALL=C grep -r -a -l -F "$prefix" "$APP_DIR" | head -n 10 | sed "s|^$APP_DIR/|  |" >&2
+    exit 1
+  fi
+done
+
 # --- Code signing ---
 # macOS's provenance/Gatekeeper policy refuses to spawn unsigned child processes
 # from an app process (posix_spawn fails, surfaced as ENOENT) — the bundled

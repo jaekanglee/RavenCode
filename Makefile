@@ -17,6 +17,9 @@ PIP  := $(VENV)/bin/pip
 # 파생된다 (하드코딩하면 버전 범프 때 조용히 어긋난다). 올릴 때는 make desktop-version.
 GH_REPO := jaekanglee/RavenCode
 DESKTOP_VERSION = $(shell python3 -c "import json;print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])" 2>/dev/null)
+# 빌드 머신 경로가 앱 바이너리에 남지 않게 cargo --remap-path-prefix에 쓴다 (scripts/make-dmg.sh 검사).
+REPO_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+CARGO_HOME_DIR := $(if $(CARGO_HOME),$(CARGO_HOME),$(HOME)/.cargo)
 
 # Default target — show help when user just runs `make`
 .DEFAULT_GOAL := help
@@ -237,7 +240,7 @@ desktop-bundle: ## Prepare bundled Python + Raven source for Tauri .app
 
 desktop-build: desktop-check desktop-bundle ## Build Tauri desktop app (release binary + .app)
 	cd dashboard && npm ci && npm run build
-	cd desktop/src-tauri && cargo build --release --features custom-protocol
+	cd desktop/src-tauri && RUSTFLAGS="$${RUSTFLAGS:-} --remap-path-prefix=$(REPO_ROOT)=/raven --remap-path-prefix=$(CARGO_HOME_DIR)=/cargo" cargo build --release --features custom-protocol
 	@echo "✅ Binary: desktop/src-tauri/target/release/raven-desktop"
 
 desktop-version: ## Bump desktop app version (usage: make desktop-version VERSION=0.2.0)
