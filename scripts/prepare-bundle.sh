@@ -85,11 +85,8 @@ PY
 echo "  Installed packages:"
 "${BUNDLED_PIP[@]}" list --format=columns | wc -l | xargs echo "   "
 
-# 3b. 빌드 머신 경로 제거 — 배포 앱에 $HOME 경로가 남지 않아야 한다 (scripts/make-dmg.sh 검사).
-#   - pip가 만든 .pyc는 소스의 절대 경로를 담는다 → -s로 번들 루트를 벗겨 상대 경로로 다시 컴파일.
-#   - console script shebang도 절대 경로다 → 번들 안의 상대 python3를 찾도록 바꾼다.
-echo "[3b] Stripping build paths from bundled Python..."
-"$RESOURCES/python/bin/python3" -I -m compileall -q -f -s "$RESOURCES/python" "$RESOURCES/python/lib/python3.13"
+# 3b. console script shebangs contain absolute build paths → find Python relative to the script.
+echo "[3b] Rewriting bundled console script shebangs..."
 "$RESOURCES/python/bin/python3" -I - "$RESOURCES/python/bin" <<'PY'
 import pathlib
 import sys
@@ -129,6 +126,11 @@ cp "$REPO_ROOT/scripts/build_db.py" "$RESOURCES/raven/scripts/build_db.py"
 # Remove __pycache__ and test artifacts
 find "$RESOURCES/raven" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 find "$RESOURCES/raven" -name "*.pyc" -delete 2>/dev/null || true
+
+# 5. Compile only after the final source copy and cache cleanup. Hash-based bytecode
+# stays valid when make-dmg.sh copies the resources and can still be read with -B.
+echo "[5] Compiling Python and Raven with unchecked-hash bytecode..."
+"$RESOURCES/python/bin/python3" -I -m compileall -q -f --invalidation-mode unchecked-hash -s "$RESOURCES" "$RESOURCES/python/lib/python3.13" "$RESOURCES/raven"
 
 echo ""
 echo "=== Bundle ready ==="
