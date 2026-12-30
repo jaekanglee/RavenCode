@@ -25,8 +25,9 @@ raven는 **사람 1차 Zettelkasten-inspired 마크다운 PKM 도구**. Obsidian
 | **API** (HTTP) | FastAPI 80 endpoints | `raven/api/` |
 | **GUI** (웹) | React 19 + Vite + PWA | `dashboard/` |
 | **MCP** (LLM 표준) | MCPServer 25 tools + 4 resources | `raven/mcp/` |
+| **Desktop** (macOS 앱) | Tauri 앱 + 번들된 Python Core (API/MCP 실행·관리) | `desktop/src-tauri/` |
 
-**SoT = 마크다운**. DB/API/GUI/MCP는 **모두 재생성 가능**한 파생 산출물.
+**SoT = 마크다운**. DB/API/GUI/MCP는 **모두 재생성 가능**한 파생 산출물. Raven은 클라우드 호스팅 서비스가 아니라 로컬 vault를 사용하는 앱 스택이다. Python Core가 CLI와 로컬 API·대시보드·MCP 서버를 제공하며, Raven.app은 이 Core를 포함해 실행·관리하는 macOS 데스크톱 셸이다.
 
 > **LLM 의존 기능 = Layer 2 (옵션)** — AI 조언(`/ai-advice`), RAG(`/rag/query`), 태그 추천(`/suggest-tags`), 초안 생성(`/drafts/generate`), 그리고 의미 검색의 **벡터 절반**은 외부 API 키 또는 `sentence-transformers` 설치가 있어야 제대로 동작한다. 없으면 규칙 기반 fallback으로 축소되고, 검색/RAG 응답의 `embedding.degraded`가 그 사실을 알린다.
 > **Layer 1(사람용 PKM: 페이지 CRUD, wikilink/backlink, BM25 검색, lint, 그래프)은 이 중 아무것도 없이 완전히 동작한다.**
@@ -68,7 +69,9 @@ raven는 **사람 1차 Zettelkasten-inspired 마크다운 PKM 도구**. Obsidian
 
 ---
 
-## 설치 (PyPI 패키지 `ravenwiki`)
+## Python Core 설치 (PyPI 패키지 `ravenwiki`)
+
+이 경로는 CLI와 로컬 API·대시보드·MCP 서버용 Python Core 설치다. **Raven.app(macOS 데스크톱 앱)은 별도 GitHub Release의 DMG로 설치·업데이트**한다(아래 데스크톱 앱 섹션 참고). 두 배포물은 같은 저장소에서 개발하지만 배포 경로와 버전은 별개다.
 
 macOS · Linux, Python 3.10 이상. Node·git·소스 클론은 필요 없다. 명령 이름은 `raven`이다.
 
@@ -175,15 +178,18 @@ Makefile 단축: `make docker-build`, `make docker-up`, `make docker-down`, `mak
 
 ---
 
-## PyPI 배포 순서
+## PyPI 배포 순서 (`ravenwiki` Python 패키지)
 
-1. `scripts/build-package.sh` — 대시보드를 새로 빌드해 `dist/`에 wheel·sdist를 만들고 `scripts/check_package.py`로 내용을 검사한다. 업로드는 하지 않는다. (`git`, `uv`, `npm` 필요)
+PyPI 패키지 버전의 단일 원천은 `raven/__init__.py`의 `__version__`이다. Raven.app의 데스크톱 버전과는 별도다.
+
+1. 코드 변경에 맞는 검증을 실행한다(전체 Python 테스트는 `make test`). 배포할 버전으로 `raven/__init__.py`의 `__version__`을 올린다.
+2. `scripts/build-package.sh` — 대시보드를 새로 빌드해 `dist/`에 wheel·sdist를 만들고 `scripts/check_package.py`로 내용을 검사한다. 업로드는 하지 않는다. (`git`, `uv`, `npm` 필요)
    - `raven/`·`dashboard/`는 git이 추적하는 파일만 담는다. 추적되지도 `.gitignore`에도 없는 파일이 있으면 이름을 보여 주고 멈춘다.
-2. `uvx twine check --strict dist/ravenwiki-<버전>*`
-3. `uv publish dist/ravenwiki-<버전>*` — PyPI 토큰 필요. 같은 버전은 다시 올릴 수 없다.
-4. **PyPI 업로드 후 master 반영** — 새 `scripts/install.sh`가 먼저 master에 올라가면 설치가 실패한다.
+3. `uvx twine check --strict dist/ravenwiki-<버전>*` — `<버전>`은 실제 `__version__` 값으로 바꾼다.
+4. `uv publish dist/ravenwiki-<버전>*` — PyPI API 토큰 인증이 필요하며 `UV_PUBLISH_TOKEN` 환경 변수로 전달할 수 있다. 토큰을 레포나 명령 기록에 저장하지 않는다. PyPI는 같은 버전 파일을 다시 받을 수 없으므로 업로드 전 산출물과 버전을 확인한다.
+5. PyPI 업로드가 성공한 뒤 변경을 `master`에 반영한다. 새 `scripts/install.sh`가 PyPI 패키지보다 먼저 `master`에 올라가면 사용자의 설치가 실패할 수 있다.
 
-**GitHub Release·`v*` 태그를 만들지 않음**: 데스크톱 앱 자동 업데이트가 이 레포의 `releases/latest`를 보고, `v*` 태그 push는 데스크톱 CI를 돌린다.
+PyPI 배포에는 GitHub Release나 `v*` 태그를 만들지 않는다. `v*` 태그는 Raven.app의 별도 데스크톱 릴리즈 경로를 위한 것이다.
 
 ---
 
@@ -191,7 +197,11 @@ Makefile 단축: `make docker-build`, `make docker-up`, `make docker-down`, `mak
 
 Tauri 셸 + 번들된 Python 인터프리터로 API/MCP Core를 관리하는 네이티브 macOS 앱. 소스: `desktop/src-tauri/` (Rust), 아키텍처 배경은 [`_meta/decisions/adr-2026-07-23-raven-desktop-runtime-architecture.md`](_meta/decisions/adr-2026-07-23-raven-desktop-runtime-architecture.md), 트레이 아이콘은 [`adr-2026-07-26-desktop-system-tray.md`](_meta/decisions/adr-2026-07-26-desktop-system-tray.md) 참고.
 
-### 빌드 + 설치 (권장)
+### 사용자 설치·업데이트 (macOS)
+
+Raven.app은 PyPI의 `ravenwiki`와 별도 배포물이다. [최신 GitHub Release](https://github.com/jaekanglee/RavenCode/releases/latest)에서 이 Mac에 맞는 DMG를 내려받고, Raven.app을 종료한 뒤 DMG 안의 앱을 `/Applications`로 끌어 기존 앱을 교체한다. 앱 버전은 데스크톱 `0.3.x` 계열이며 Python 패키지의 `0.7.x` 버전과 독립적이다. `uv tool upgrade ravenwiki`는 Python Core/CLI만 갱신하고 Raven.app은 갱신하지 않는다.
+
+### 개발자 설치 (현재 체크아웃 소스에서 빌드)
 
 ```bash
 make desktop-install   # = scripts/install-desktop.sh
